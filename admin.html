@@ -78,6 +78,15 @@
             <button class="btn btn-primary" id="btn-save-config" type="button">Cập nhật đề hôm nay</button>
           </div>
         </div>
+
+        <div class="card" id="practice-card">
+          <h2>Mở ôn tập bài cũ cho học sinh</h2>
+          <p class="muted" style="margin-top:0;">Bật công tắc cho từng đề trong kho để học sinh có thể tự chọn và làm lại. Kết quả bài ôn tập vẫn được gửi về bảng kết quả kèm nhãn <strong>Ôn tập</strong>.</p>
+          <div class="msg hidden" id="practice-list-msg"></div>
+          <div class="preset-list" id="preset-list">
+            <div class="muted">Đang tải kho đề...</div>
+          </div>
+        </div>
       </div>
 
       <!-- TAB 2: KẾT QUẢ -->
@@ -87,6 +96,11 @@
             <div class="toolbar" style="margin:0;">
               <select id="filter-topic" style="width:auto;">
                 <option value="">Tất cả chủ đề</option>
+              </select>
+              <select id="filter-mode" style="width:auto;">
+                <option value="">Tất cả chế độ</option>
+                <option value="daily">Kiểm tra</option>
+                <option value="practice">Ôn tập</option>
               </select>
               <select id="filter-date" style="width:auto;">
                 <option value="">Tất cả ngày</option>

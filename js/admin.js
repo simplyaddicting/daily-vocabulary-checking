@@ -182,6 +182,65 @@
     }));
     presets.forEach(function (p) { sel.appendChild(h('option', { value: p.name, text: p.name })); });
     if (selectName) sel.value = selectName;
+    renderPresetList();
+  }
+
+  function renderPresetList() {
+    const box = $('preset-list');
+    if (!box) return;
+    box.innerHTML = '';
+    if (!presets.length) {
+      box.appendChild(h('div', { class: 'muted', text: 'Chưa có đề nào trong kho. Hãy lưu đề vào kho ở khung phía trên.' }));
+      return;
+    }
+    presets.forEach(function (p) {
+      const enabled = !!p.allowPractice;
+      const checkbox = h('input', { type: 'checkbox' });
+      checkbox.checked = enabled;
+      const statusText = h('span', { class: 'switch-label ' + (enabled ? 'is-on' : ''), text: enabled ? 'Đang mở ôn tập' : 'Tắt' });
+
+      checkbox.addEventListener('change', async function () {
+        const nextVal = checkbox.checked;
+        checkbox.disabled = true;
+        hideMsg('practice-list-msg');
+        try {
+          await apiPost({
+            action: 'setPresetPractice',
+            password: password,
+            name: p.name,
+            allowPractice: nextVal
+          });
+          p.allowPractice = nextVal;
+          statusText.textContent = nextVal ? 'Đang mở ôn tập' : 'Tắt';
+          statusText.classList.toggle('is-on', nextVal);
+          showMsg('practice-list-msg', 'ok',
+            nextVal
+              ? 'Đã mở ôn tập cho "' + p.name + '". Học sinh tải lại trang có thể chọn làm bài này.'
+              : 'Đã tắt ôn tập cho "' + p.name + '".');
+        } catch (err) {
+          checkbox.checked = !nextVal;
+          showMsg('practice-list-msg', 'error', 'Chưa cập nhật được: ' + (err.message || err));
+        } finally {
+          checkbox.disabled = false;
+        }
+      });
+
+      const meta = p.duration_minutes ? p.duration_minutes + ' phút' : '';
+      const info = h('div', { class: 'preset-info' }, [
+        h('div', { class: 'preset-name', text: p.name }),
+        meta ? h('div', { class: 'muted', text: meta }) : h('span')
+      ]);
+
+      const toggleWrap = h('label', { class: 'switch-wrap' }, [
+        statusText,
+        h('span', { class: 'switch' }, [
+          checkbox,
+          h('span', { class: 'slider' })
+        ])
+      ]);
+
+      box.appendChild(h('div', { class: 'preset-row' }, [info, toggleWrap]));
+    });
   }
 
   function findPreset() {
@@ -194,6 +253,7 @@
     if (!p) return;
     $('cfg-csv').value = p.url;
     $('cfg-topic').value = p.name;
+    if (p.duration_minutes) $('cfg-duration').value = p.duration_minutes;
     hideMsg('config-msg');
   }
 
@@ -211,7 +271,13 @@
     const problem = validateForm(f);
     if (problem) { showMsg('config-msg', 'error', problem); return; }
     try {
-      await apiPost({ action: 'savePreset', password: password, name: f.topic_name, url: f.csv_url });
+      await apiPost({
+        action: 'savePreset',
+        password: password,
+        name: f.topic_name,
+        url: f.csv_url,
+        duration_minutes: f.duration_minutes
+      });
       await loadPresets(f.topic_name);
       showMsg('config-msg', 'ok', 'Đã lưu "' + f.topic_name + '" vào kho đề.');
     } catch (err) {
@@ -248,13 +314,22 @@
     }
   }
 
+  function isPracticeResult(r) {
+    return r.mode === 'practice' || r.isPractice === true || /^\[Ôn tập\]\s*/i.test(String(r.topic || ''));
+  }
+
+  function cleanTopicName(r) {
+    return String(r.topic || '').replace(/^\[Ôn tập\]\s*/i, '');
+  }
+
   function refreshFilters() {
     // --- bộ lọc chủ đề ---
     const tSel = $('filter-topic');
     const prevTopic = tSel.value;
     const topics = [];
     allResults.forEach(function (r) {
-      if (r.topic && topics.indexOf(r.topic) === -1) topics.push(r.topic);
+      const t = cleanTopicName(r);
+      if (t && topics.indexOf(t) === -1) topics.push(t);
     });
     tSel.innerHTML = '';
     tSel.appendChild(h('option', { value: '', text: 'Tất cả chủ đề' }));
@@ -283,11 +358,16 @@
 
   function getVisibleResults() {
     const topic = $('filter-topic').value;
+    const mode = $('filter-mode').value;
     const date = $('filter-date').value;
     const sortBy = $('sort-by').value;
 
     let list = allResults.filter(function (r) {
-      return (!topic || r.topic === topic) && (!date || String(r.submittedAt).slice(0, 10) === date);
+      const isPrac = isPracticeResult(r);
+      const modeOk = !mode || (mode === 'practice' ? isPrac : !isPrac);
+      return modeOk &&
+        (!topic || cleanTopicName(r) === topic) &&
+        (!date || String(r.submittedAt).slice(0, 10) === date);
     });
 
     list = list.slice().sort(function (a, b) {
@@ -379,7 +459,13 @@
       tr.appendChild(h('td', { text: String(i + 1) }));
       tr.appendChild(h('td', { text: r.submittedAt }));
       tr.appendChild(h('td', { text: r.name, style: 'font-weight:600' }));
-      tr.appendChild(h('td', { text: r.topic }));
+      const tdTopic = h('td');
+      tdTopic.appendChild(document.createTextNode(cleanTopicName(r)));
+      if (isPracticeResult(r)) {
+        tdTopic.appendChild(document.createTextNode(' '));
+        tdTopic.appendChild(h('span', { class: 'badge badge-practice', text: 'Ôn tập' }));
+      }
+      tr.appendChild(tdTopic);
       tr.appendChild(h('td', { text: r.score + '/' + r.total }));
       tr.appendChild(h('td', {}, [h('span', { class: 'badge ' + badgeClass, text: pct + '%' })]));
       tr.appendChild(h('td', { text: fmt(r.seconds) }));
@@ -408,7 +494,8 @@
       return {
         'Thời gian nộp': r.submittedAt,
         'Họ tên': r.name,
-        'Chủ đề': r.topic,
+        'Chủ đề': cleanTopicName(r),
+        'Chế độ': isPracticeResult(r) ? 'Ôn tập' : 'Kiểm tra',
         'Điểm': r.score,
         'Tổng số ý': r.total,
         'Tỉ lệ (%)': r.total ? Math.round(r.score / r.total * 100) : 0,
@@ -460,6 +547,7 @@
   $('btn-del-preset').addEventListener('click', deletePreset);
 
   $('filter-topic').addEventListener('change', renderResults);
+  $('filter-mode').addEventListener('change', renderResults);
   $('filter-date').addEventListener('change', renderResults);
   $('sort-by').addEventListener('change', renderResults);
   $('btn-refresh').addEventListener('click', loadResults);

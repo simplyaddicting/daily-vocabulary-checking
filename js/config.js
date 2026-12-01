@@ -7,10 +7,13 @@ const APP_CONFIG = {
 
 // ====== HÀM GỌI BACKEND (dùng chung cho học sinh và Admin) ======
 
-// Lấy đề hiện tại (công khai)
-// Lấy đề hôm nay (công khai, KHÔNG có đáp án): trả về { config, items }
-async function apiGetQuiz() {
-  const res = await fetch(APP_CONFIG.API_URL, { cache: 'no-store' });
+// Lấy đề hiện tại (công khai, KHÔNG có đáp án): trả về { config, items, practiceList }
+// Truyền presetName để lấy đề cũ ở chế độ ôn tập: trả về { config, items }
+async function apiGetQuiz(presetName) {
+  const url = presetName
+    ? APP_CONFIG.API_URL + '?preset=' + encodeURIComponent(presetName)
+    : APP_CONFIG.API_URL;
+  const res = await fetch(url, { cache: 'no-store' });
   if (!res.ok) throw new Error('Không kết nối được máy chủ (HTTP ' + res.status + ')');
   const data = await res.json();
   if (!data.ok) throw new Error(data.error || 'Lỗi không xác định');

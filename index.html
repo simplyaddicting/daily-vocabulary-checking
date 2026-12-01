@@ -44,7 +44,20 @@
     <section class="screen hidden" id="screen-login">
       <div class="card narrow">
         <h1>Kiểm tra từ vựng</h1>
+
+        <div class="mode-picker hidden" id="mode-picker">
+          <div class="mode-tabs" role="tablist" aria-label="Chọn chế độ làm bài">
+            <button class="mode-tab active" id="mode-daily" type="button" role="tab" aria-selected="true">Đề hôm nay</button>
+            <button class="mode-tab" id="mode-practice" type="button" role="tab" aria-selected="false">Ôn tập bài cũ</button>
+          </div>
+          <div class="form-group hidden" id="practice-select-wrap" style="margin-top:12px;margin-bottom:0;">
+            <label for="practice-select">Chọn bài cũ muốn làm lại</label>
+            <select id="practice-select"></select>
+          </div>
+        </div>
+
         <p class="muted" id="topic-info"></p>
+        <div class="msg msg-error hidden" id="practice-error"></div>
         <div class="resume-box hidden" id="resume-box">
           <strong>Bạn có bài đang làm dở</strong>
           <div class="muted" id="resume-info"></div>
@@ -65,8 +78,9 @@
     <!-- MÀN HÌNH 2: LÀM BÀI -->
     <section class="screen hidden" id="screen-quiz">
       <div class="toolbar">
-        <div>
+        <div class="quiz-title-row">
           <strong id="quiz-topic"></strong>
+          <span class="badge badge-practice hidden" id="quiz-mode-badge">Ôn tập</span>
           <span class="muted" id="quiz-student"></span>
         </div>
         <span class="muted" id="quiz-count"></span>
@@ -93,7 +107,14 @@
     <!-- MÀN HÌNH 3: KẾT QUẢ -->
     <section class="screen hidden" id="screen-result">
       <div class="card">
-        <h2>Kết quả của <span id="res-name"></span></h2>
+        <div class="toolbar" style="margin-bottom:8px;">
+          <h2 style="margin:0;">
+            Kết quả của <span id="res-name"></span>
+            <span class="badge badge-practice hidden" id="res-mode-badge">Ôn tập</span>
+          </h2>
+          <button class="btn btn-secondary" id="btn-back-home" type="button">Chọn bài khác</button>
+        </div>
+        <p class="muted" id="res-topic" style="margin:0 0 12px;"></p>
         <div class="summary-grid">
           <div class="summary-box"><div class="label">Điểm số</div><div class="value" id="res-score">0/0</div></div>
           <div class="summary-box"><div class="label">Tỉ lệ đúng</div><div class="value" id="res-percent">0%</div></div>

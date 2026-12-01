@@ -9,6 +9,12 @@
   let cfg = null;            // { topic_name, duration_minutes, updated_at }
   let items = [];            // câu hỏi từ server (không có đáp án)
   let itemsById = {};
+  let dailyData = null;      // cache đề hôm nay { config, items }
+  let practiceList = [];     // danh sách bài cũ được giáo viên mở ôn tập
+  let practiceCache = {};    // cache câu hỏi theo tên bài cũ
+  let currentMode = 'daily'; // 'daily' | 'practice'
+  let currentPreset = '';    // tên bài cũ đang chọn (khi currentMode === 'practice')
+  let practiceReqId = 0;
   let order = [];            // thứ tự id đang hiển thị (đã xáo trộn)
   let studentName = '';
   let totalSeconds = 0;
@@ -67,6 +73,11 @@
     return out;
   }
 
+  function getDraftVersion() {
+    if (currentMode === 'practice') return 'practice:' + currentPreset;
+    return 'daily:' + String(cfg ? cfg.updated_at : '');
+  }
+
   function saveDraft() {
     if (!quizActive) return;
     clearTimeout(saveTimer);
@@ -76,7 +87,9 @@
     });
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify({
-        v: String(cfg.updated_at),
+        v: getDraftVersion(),
+        mode: currentMode,
+        preset: currentPreset,
         topic: cfg.topic_name,
         name: studentName,
         endTime: endTime,
@@ -97,13 +110,16 @@
     try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
   }
 
-  // Đọc bản nháp, chỉ nhận nếu đúng đề hiện tại
+  // Đọc bản nháp, chỉ nhận nếu đúng bài đang chọn (không xóa nháp của bài khác)
   function readDraft() {
+    if (!cfg || !items.length) return null;
     try {
       const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
       if (!d) return null;
+      const version = getDraftVersion();
+      const sameVersion = d.v === version || (currentMode === 'daily' && d.v === String(cfg.updated_at));
+      if (!sameVersion) return null;
       const valid =
-        d.v === String(cfg.updated_at) &&
         Array.isArray(d.order) && d.order.length === items.length &&
         d.order.every(function (id) { return itemsById[id]; }) &&
         typeof d.endTime === 'number';
@@ -129,7 +145,100 @@
     box.classList.remove('hidden');
   }
 
-  // ====== KHỞI TẠO: TẢI ĐỀ ======
+  // ====== KHỞI TẠO & CHỌN BÀI ======
+  function applyQuizData(config, list) {
+    cfg = config;
+    items = list || [];
+    itemsById = {};
+    items.forEach(function (it) { itemsById[it.id] = it; });
+
+    const prefix = currentMode === 'practice' ? 'Ôn tập · Chủ đề: ' : 'Chủ đề: ';
+    $('topic-info').textContent =
+      prefix + (cfg.topic_name || 'Từ vựng hôm nay') + ' · ' + items.length +
+      ' từ · Thời gian: ' + (cfg.duration_minutes || 15) + ' phút';
+    $('btn-start').disabled = !items.length;
+    $('practice-error').classList.add('hidden');
+    renderResumeBox(readDraft());
+  }
+
+  async function loadPracticeQuiz(name) {
+    currentPreset = name;
+    $('practice-error').classList.add('hidden');
+    $('login-msg').classList.add('hidden');
+
+    if (!name) {
+      cfg = null;
+      items = [];
+      itemsById = {};
+      $('topic-info').textContent = 'Hãy chọn một bài cũ để ôn tập.';
+      $('btn-start').disabled = true;
+      renderResumeBox(null);
+      return;
+    }
+
+    if (practiceCache[name]) {
+      applyQuizData(practiceCache[name].config, practiceCache[name].items);
+      return;
+    }
+
+    const reqId = ++practiceReqId;
+    $('btn-start').disabled = true;
+    $('topic-info').textContent = 'Đang tải đề ôn tập "' + name + '"...';
+    renderResumeBox(null);
+
+    try {
+      const data = await apiGetQuiz(name);
+      if (reqId !== practiceReqId || currentMode !== 'practice') return;
+      practiceCache[name] = { config: data.config, items: data.items };
+      applyQuizData(data.config, data.items);
+    } catch (err) {
+      if (reqId !== practiceReqId || currentMode !== 'practice') return;
+      cfg = null;
+      items = [];
+      itemsById = {};
+      $('topic-info').textContent = '';
+      $('practice-error').textContent = 'Không tải được đề "' + name + '": ' + (err.message || err);
+      $('practice-error').classList.remove('hidden');
+      $('btn-start').disabled = true;
+    }
+  }
+
+  function setMode(mode) {
+    currentMode = mode === 'practice' && practiceList.length ? 'practice' : 'daily';
+    const isPractice = currentMode === 'practice';
+
+    $('mode-daily').classList.toggle('active', !isPractice);
+    $('mode-daily').setAttribute('aria-selected', String(!isPractice));
+    $('mode-practice').classList.toggle('active', isPractice);
+    $('mode-practice').setAttribute('aria-selected', String(isPractice));
+    $('practice-select-wrap').classList.toggle('hidden', !isPractice);
+    $('login-msg').classList.add('hidden');
+    $('practice-error').classList.add('hidden');
+
+    if (!isPractice) {
+      currentPreset = '';
+      practiceReqId++;
+      if (dailyData) applyQuizData(dailyData.config, dailyData.items);
+    } else {
+      loadPracticeQuiz($('practice-select').value);
+    }
+  }
+
+  function renderPracticePicker() {
+    const picker = $('mode-picker');
+    const sel = $('practice-select');
+    if (!practiceList.length) {
+      picker.classList.add('hidden');
+      return;
+    }
+    sel.innerHTML = '';
+    practiceList.forEach(function (p) {
+      const label = p.duration_minutes ? p.name + ' (' + p.duration_minutes + ' phút)' : p.name;
+      sel.appendChild(h('option', { value: p.name, text: label }));
+    });
+    picker.classList.remove('hidden');
+  }
+
   async function init() {
     showScreen('screen-loading');
     $('loading-text').classList.remove('hidden');
@@ -138,17 +247,16 @@
 
     try {
       const data = await apiGetQuiz();
-      cfg = data.config;
-      items = data.items;
-      itemsById = {};
-      items.forEach(function (it) { itemsById[it.id] = it; });
+      dailyData = { config: data.config, items: data.items };
+      practiceCache = {};
+      practiceList = (data.practiceList || []).filter(function (p) {
+        return p && p.name && p.name !== data.config.topic_name;
+      });
 
-      $('topic-info').textContent =
-        'Chủ đề: ' + (cfg.topic_name || 'Từ vựng hôm nay') + ' · ' + items.length +
-        ' từ · Thời gian: ' + cfg.duration_minutes + ' phút';
+      renderPracticePicker();
+      setMode('daily');
 
       try { $('student-name').value = localStorage.getItem('vocab_student_name') || ''; } catch (e) {}
-      renderResumeBox(readDraft());
       showScreen('screen-login');
     } catch (err) {
       $('loading-text').classList.add('hidden');
@@ -160,6 +268,7 @@
 
   // ====== BẮT ĐẦU / TIẾP TỤC LÀM BÀI ======
   function startQuiz() {
+    if (!cfg || !items.length) return;
     const name = $('student-name').value.trim();
     if (!name) {
       $('login-msg').textContent = 'Vui lòng nhập họ và tên.';
@@ -190,6 +299,7 @@
 
   function beginQuiz(draft) {
     $('quiz-topic').textContent = cfg.topic_name || 'Từ vựng hôm nay';
+    $('quiz-mode-badge').classList.toggle('hidden', currentMode !== 'practice');
     $('quiz-student').textContent = ' · ' + studentName;
     $('quiz-count').textContent = order.length + ' từ';
 
@@ -409,6 +519,8 @@
       action: 'submit',
       name: studentName,
       updated_at: cfg.updated_at,
+      mode: currentMode,
+      preset: currentMode === 'practice' ? currentPreset : '',
       answers: collectAnswers(),
       seconds: seconds,
       tabSwitches: tabSwitches
@@ -439,7 +551,9 @@
 
         const box = $('res-send-status');
         box.className = 'msg msg-ok';
-        box.textContent = 'Đã nộp bài và gửi kết quả cho giáo viên.';
+        box.textContent = currentMode === 'practice'
+          ? 'Đã nộp bài ôn tập và gửi kết quả cho giáo viên (gắn nhãn Ôn tập).'
+          : 'Đã nộp bài và gửi kết quả cho giáo viên.';
         $('topbar-right').classList.add('hidden');
         showScreen('screen-result');
         renderResult(res, lastPayload.seconds);
@@ -502,6 +616,8 @@
   function renderResult(res, seconds) {
     const pct = res.total ? Math.round(res.score / res.total * 100) : 0;
     $('res-name').textContent = studentName;
+    $('res-mode-badge').classList.toggle('hidden', currentMode !== 'practice');
+    $('res-topic').textContent = 'Chủ đề: ' + (cfg && cfg.topic_name ? cfg.topic_name : '');
     countUp($('res-score'), 0, res.score, 700, function (n) { return n + '/' + res.total; });
     countUp($('res-percent'), 0, pct, 700, function (n) { return n + '%'; });
     $('res-time').textContent = fmt(seconds);
@@ -531,6 +647,15 @@
 
   // ====== GẮN SỰ KIỆN ======
   $('btn-retry').addEventListener('click', init);
+  $('mode-daily').addEventListener('click', function () { setMode('daily'); });
+  $('mode-practice').addEventListener('click', function () { setMode('practice'); });
+  $('practice-select').addEventListener('change', function () {
+    if (currentMode === 'practice') loadPracticeQuiz(this.value);
+  });
+  $('btn-back-home').addEventListener('click', function () {
+    renderResumeBox(readDraft());
+    showScreen('screen-login');
+  });
   $('btn-start').addEventListener('click', startQuiz);
   $('student-name').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') startQuiz();

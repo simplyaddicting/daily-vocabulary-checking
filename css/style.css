@@ -319,6 +319,106 @@ table.quiz-table, table.result-table, table.admin-table {
 .badge-bad  { background: var(--bad-bg);  color: var(--bad); }
 .badge-mid  { background: var(--warn-bg); color: var(--warn); }
 .badge-none { background: var(--surface-2); color: var(--muted); }
+.badge-practice { background: var(--primary-soft); color: var(--primary-dark); vertical-align: middle; }
+
+/* ====== CHỌN CHẾ ĐỘ (HỌC SINH) & CÔNG TẮC ÔN TẬP (ADMIN) ====== */
+.mode-picker {
+  margin: 14px 0 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.mode-tab {
+  padding: 8px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: .92rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.mode-tab:hover { border-color: var(--primary); }
+.mode-tab.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.mode-tab:focus-visible {
+  outline: 3px solid var(--primary-soft);
+  box-shadow: 0 0 0 2px var(--primary);
+}
+.quiz-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+.preset-list { display: grid; gap: 10px; margin-top: 10px; }
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.preset-name { font-weight: 600; }
+.switch-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+}
+.switch-label { font-size: .86rem; font-weight: 600; color: var(--muted); }
+.switch-label.is-on { color: var(--primary); }
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+}
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+.switch .slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--border);
+  transition: background .2s;
+}
+.switch .slider::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
+  transition: transform .2s;
+}
+.switch input:checked + .slider { background: var(--primary); }
+.switch input:checked + .slider::before { transform: translateX(20px); }
+.switch input:disabled + .slider { opacity: .5; cursor: not-allowed; }
+.switch input:focus-visible + .slider {
+  outline: 3px solid var(--primary-soft);
+  box-shadow: 0 0 0 2px var(--primary);
+}
 
 .wrong-detail { white-space: pre-wrap; font-size: .85rem; color: var(--muted); max-width: 440px; margin-top: 6px; }
 details > summary { cursor: pointer; color: var(--primary); font-weight: 600; font-size: .9rem; }
