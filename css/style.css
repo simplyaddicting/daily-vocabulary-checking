@@ -140,6 +140,9 @@ body {
 /* ====== FORM & NÚT ====== */
 .form-group { margin-bottom: 16px; }
 .form-group label { display: block; font-weight: 600; font-size: .92rem; margin-bottom: 5px; }
+.feature-toggle { display: flex !important; align-items: center; gap: 9px; cursor: pointer; }
+.feature-toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); }
+.feature-toggle + .muted { display: block; margin: 4px 0 0 27px; }
 
 input[type="text"], input[type="password"], input[type="url"], input[type="number"], select {
   width: 100%;
@@ -298,6 +301,19 @@ table.quiz-table, table.result-table, table.admin-table {
 .cell-ok .mine { color: var(--ok); }
 .correct-answer { display: block; font-size: .82rem; color: var(--ok); margin-top: 3px; }
 .cell-bad .mine { color: var(--bad); text-decoration: line-through; }
+.speak-btn {
+  margin-left: 8px;
+  padding: 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.speak-btn:hover { border-color: var(--primary); background: var(--primary-soft); }
+.speak-btn:disabled { opacity: .55; cursor: wait; }
 
 /* ====== ADMIN ====== */
 .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }

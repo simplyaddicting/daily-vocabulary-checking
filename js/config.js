@@ -33,3 +33,14 @@ async function apiPost(payload) {
   if (!data.ok) throw new Error(data.error || 'Lỗi không xác định');
   return data;
 }
+
+// Lấy riêng từ cần phát âm sau khi học sinh bấm nút gợi ý.
+async function apiGetPronunciation(id, mode, preset, updatedAt) {
+  return apiPost({
+    action: 'getPronunciation',
+    id: id,
+    mode: mode,
+    preset: preset || '',
+    updated_at: updatedAt || ''
+  });
+}

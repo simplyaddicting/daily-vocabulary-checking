@@ -33,6 +33,9 @@
     box.textContent = text;
   }
   function hideMsg(id) { $(id).classList.add('hidden'); }
+  function isEnabled(value) {
+    return value === true || String(value).toLowerCase() === 'true';
+  }
 
   function showScreen(name) {
     $('screen-login').classList.toggle('hidden', name !== 'login');
@@ -93,12 +96,15 @@
       $('cfg-csv').value = c.csv_url || '';
       $('cfg-topic').value = c.topic_name || '';
       $('cfg-duration').value = c.duration_minutes || 15;
+      $('cfg-pronunciation').checked = isEnabled(c.pronunciation_enabled);
       $('current-info').textContent = c.csv_url
         ? 'Đề đang dùng: "' + (c.topic_name || '(chưa đặt tên)') + '" · ' + c.duration_minutes +
           ' phút · cập nhật lần cuối: ' + (c.updated_at || 'không rõ')
         : 'Chưa có đề nào được đăng.';
+      return c;
     } catch (err) {
       $('current-info').textContent = 'Không tải được cấu hình hiện tại: ' + (err.message || err);
+      return null;
     }
   }
 
@@ -106,7 +112,8 @@
     return {
       csv_url: $('cfg-csv').value.trim(),
       topic_name: $('cfg-topic').value.trim(),
-      duration_minutes: Number($('cfg-duration').value)
+      duration_minutes: Number($('cfg-duration').value),
+      pronunciation_enabled: $('cfg-pronunciation').checked
     };
   }
 
@@ -153,11 +160,17 @@
         password: password,
         csv_url: f.csv_url,
         topic_name: f.topic_name,
-        duration_minutes: f.duration_minutes
+        duration_minutes: f.duration_minutes,
+        pronunciation_enabled: f.pronunciation_enabled
       });
-      showMsg('config-msg', 'ok',
-        'Đã kích hoạt đề "' + f.topic_name + '" (' + r.count + ' từ). Học sinh tải lại trang sẽ thấy đề mới.');
-      loadCurrentConfig();
+      const savedConfig = await loadCurrentConfig();
+      if (f.pronunciation_enabled && (!savedConfig || !isEnabled(savedConfig.pronunciation_enabled))) {
+        showMsg('config-msg', 'error',
+          'Đề đã được cập nhật, nhưng máy chủ chưa lưu cài đặt phát âm. Cần cập nhật Google Apps Script để hỗ trợ pronunciation_enabled.');
+      } else {
+        showMsg('config-msg', 'ok',
+          'Đã kích hoạt đề "' + f.topic_name + '" (' + r.count + ' từ). Học sinh tải lại trang sẽ thấy đề mới.');
+      }
     } catch (err) {
       showMsg('config-msg', 'error', 'Chưa lưu được: ' + (err.message || err));
     } finally {

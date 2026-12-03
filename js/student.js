@@ -346,6 +346,11 @@
     return inp;
   }
 
+  function isPronunciationEnabled() {
+    return !!cfg && (cfg.pronunciation_enabled === true ||
+      String(cfg.pronunciation_enabled).toLowerCase() === 'true');
+  }
+
   function setMeaning(tr, animate) {
     const it = itemsById[tr.dataset.id];
     const lang = tr.dataset.lang;
@@ -381,7 +386,18 @@
       if (APP_CONFIG.SHOW_HINT) {
         tdWord.appendChild(h('div', { class: 'hint', text: it.hint }));
       }
-      tdWord.appendChild(makeInput('word', 'Gõ từ vựng...', false));
+      const wordInput = makeInput('word', 'Gõ từ vựng...', false);
+      if (isPronunciationEnabled() && 'speechSynthesis' in window) {
+        const speaker = h('button', {
+          type: 'button',
+          class: 'speak-btn',
+          'aria-label': 'Nghe phát âm từ gợi ý',
+          title: 'Nghe phát âm từ gợi ý'
+        }, ['🔊']);
+        speaker.addEventListener('click', function () { requestPronunciation(id, speaker); });
+        tdWord.appendChild(speaker);
+      }
+      tdWord.appendChild(wordInput);
       tr.appendChild(tdWord);
 
       // tabindex=-1: phím Tab bỏ qua nút này, đi thẳng từ ô từ vựng sang ô Synonym
@@ -592,6 +608,29 @@
     return td;
   }
 
+  function speakWord(word, button) {
+    if (!('speechSynthesis' in window) || !word) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(String(word));
+    utterance.lang = 'en-US';
+    utterance.rate = 0.9;
+    button.disabled = true;
+    utterance.onend = utterance.onerror = function () { button.disabled = false; };
+    window.speechSynthesis.speak(utterance);
+  }
+
+  async function requestPronunciation(id, button) {
+    button.disabled = true;
+    try {
+      const result = await apiGetPronunciation(id, currentMode, currentPreset, cfg && cfg.updated_at);
+      speakWord(result.word, button);
+    } catch (err) {
+      button.disabled = false;
+      $('submit-error').textContent = 'Không phát âm được: ' + (err.message || err);
+      $('submit-error').className = 'msg msg-error';
+    }
+  }
+
   // Số chạy tăng dần từ "from" tới "to" trong "ms" mili giây
   function countUp(el, from, to, ms, format) {
     if (reduceMotion || to === from) { el.textContent = format(to); return; }
@@ -634,7 +673,20 @@
       if (!g) return;
       const tr = h('tr');
       tr.appendChild(h('td', { class: 'col-idx', text: String(i + 1) }));
-      tr.appendChild(resultCell('Từ vựng', g.word));
+      const wordCell = resultCell('Từ vựng', g.word);
+      const pronunciationEnabled = isPronunciationEnabled();
+      const wordToSpeak = g.word.correct || g.word.mine;
+      if (pronunciationEnabled && wordToSpeak && 'speechSynthesis' in window) {
+        const speaker = h('button', {
+          type: 'button',
+          class: 'speak-btn',
+          'aria-label': 'Nghe phát âm từ ' + String(wordToSpeak).trim(),
+          title: 'Nghe phát âm tiếng Anh'
+        }, ['🔊']);
+        speaker.addEventListener('click', function () { speakWord(wordToSpeak, speaker); });
+        wordCell.appendChild(speaker);
+      }
+      tr.appendChild(wordCell);
       tr.appendChild(h('td', { 'data-label': 'Nghĩa' }, [
         h('div', { text: it.definition }),
         h('div', { class: 'muted', text: it.meaning })
