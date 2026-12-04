@@ -608,12 +608,43 @@
     return td;
   }
 
+  function preferredEnglishVoice() {
+    const voices = window.speechSynthesis.getVoices().filter(function (voice) {
+      return /^en([_-]|$)/i.test(voice.lang || '');
+    });
+    if (!voices.length) return null;
+
+    function score(voice) {
+      const name = String(voice.name || '');
+      const lang = String(voice.lang || '').toLowerCase().replace('_', '-');
+      let value = 0;
+      if (lang === 'en-us') value += 30;
+      else if (lang === 'en-gb') value += 20;
+      else value += 10;
+      if (/natural|neural|premium|enhanced|online/i.test(name)) value += 100;
+      if (/google|microsoft/i.test(name)) value += 25;
+      if (voice.localService === false) value += 15;
+      if (/compact/i.test(name)) value -= 30;
+      return value;
+    }
+
+    return voices.sort(function (a, b) { return score(b) - score(a); })[0];
+  }
+
   function speakWord(word, button) {
     if (!('speechSynthesis' in window) || !word) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(String(word));
-    utterance.lang = 'en-US';
-    utterance.rate = 0.9;
+    const voice = preferredEnglishVoice();
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang || 'en-US';
+    } else {
+      utterance.lang = 'en-US';
+    }
+    utterance.rate = 0.84;
+    utterance.pitch = 1;
+    utterance.volume = 1;
     button.disabled = true;
     utterance.onend = utterance.onerror = function () { button.disabled = false; };
     window.speechSynthesis.speak(utterance);
