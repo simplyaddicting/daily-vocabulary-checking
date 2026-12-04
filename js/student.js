@@ -162,6 +162,9 @@
   }
 
   async function loadPracticeQuiz(name) {
+    // Invalidate earlier requests even when this selection is blank or cached.
+    // Otherwise a slower previous request can overwrite the newly selected quiz.
+    const reqId = ++practiceReqId;
     currentPreset = name;
     $('practice-error').classList.add('hidden');
     $('login-msg').classList.add('hidden');
@@ -181,7 +184,6 @@
       return;
     }
 
-    const reqId = ++practiceReqId;
     $('btn-start').disabled = true;
     $('topic-info').textContent = 'Đang tải đề ôn tập "' + name + '"...';
     renderResumeBox(null);
